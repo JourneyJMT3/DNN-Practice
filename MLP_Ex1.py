@@ -1,3 +1,4 @@
 import numpy as np
 
-print("Hwww")
+class Dense:
+  pass
