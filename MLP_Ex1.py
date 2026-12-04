@@ -1,4 +1,7 @@
 import numpy as np
+import matplotlib.pyplot as plt
+import matplotlib
+matplotlib.use("Agg")   # No GUI; draw to files only
 
 np.random.seed(0) # To make the random information fixed, for increasing tracibility
 
@@ -124,6 +127,16 @@ def main():
   K = int(4)
 
   coor, label = make_rings(N, K)   # 1200 points in total, 840 points in training.
+
+  colors = ["red", "blue", "green", "orange"]
+  for k in range(K):
+    K_coor = coor[k * N : (k+1) * N]
+    x_coor = K_coor[:, 0]   # [x[0] for x in K_coor]
+    y_coor = K_coor[:, 1]   # [y[1] for y in K_coor]
+    plt.scatter(x_coor,y_coor,color=colors[k])
+  plt.axis("equal")
+  plt.savefig("rings.png", dpi = 150)
+
   model = MLP(in_features = 2, hidden1 = 32, hidden2 = 32, out_features = K)   # in_feature is x & y coordinates
   lr = 0.1
   iterations = 4000
@@ -137,10 +150,12 @@ def main():
   # You don't need to shuffle 'label' because label = [0, 0, ..., 0, 1, 1, ..., 1, 2, 2, ..., 2, 3, 3, ..., 3]
 
   n_train = int(N * 70 / 100)
-  n_test = int(N * 30 / 100)
+  n_val = int(N * 15 / 100)
+  # n_test = int(N * 15 / 100)
 
   train_index = [j for k in range(K) for j in range(k * N, k * N + n_train)]
-  test_index = [j for k in range(K) for j in range((k+1) * N - n_test, (k+1) * N)]
+  val_index = [j for k in range(K) for j in range(k * N + n_train, k * N + n_train + n_val)]
+  test_index = [j for k in range(K) for j in range(k * N + n_train + n_val, (k+1) * N)]
 
   # Split data for training and testing
   coor_train, label_train = coor[train_index], label[train_index]
