@@ -141,7 +141,7 @@ def main():
   lr = 0.1
   iterations = 4000
 
-  # Shuffling!
+  # Shuffling!   # Stratified split
   for k in range(K):
     # Note: "//" is integer (floor) division.
     idx = np.random.permutation(N) + k * N
@@ -159,7 +159,25 @@ def main():
 
   # Split data for training and testing
   coor_train, label_train = coor[train_index], label[train_index]
+  coor_val, label_val = coor[val_index], label[val_index]
   coor_test, label_test = coor[test_index], label[test_index]
+
+  # === Plot of train, val, test sets ===
+  plt.figure()
+  x_coor = coor_train[:, 0]   # [x[0] for x in K_coor]
+  y_coor = coor_train[:, 1]   # [y[1] for y in K_coor]
+  plt.scatter(x_coor, y_coor, color=colors[0], label="training_set")
+  x_coor = coor_val[:, 0]   # [x[0] for x in K_coor]
+  y_coor = coor_val[:, 1]   # [y[1] for y in K_coor]
+  plt.scatter(x_coor, y_coor, color=colors[1], label="validation_set")
+  x_coor = coor_test[:, 0]   # [x[0] for x in K_coor]
+  y_coor = coor_test[:, 1]   # [y[1] for y in K_coor]
+  plt.scatter(x_coor, y_coor, color=colors[2], label="testing_set")
+
+  plt.legend()
+  plt.axis("equal")
+  plt.savefig("3set_rings.png", dpi = 150)
+
 
   print("Training MLP (from Scratch / NumPy only) for Ring Classifier\n")
   print("Before Training:")
