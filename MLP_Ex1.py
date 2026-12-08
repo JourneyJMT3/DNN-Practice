@@ -10,10 +10,61 @@ np.random.seed(0) # To make the random information fixed, for increasing tracibi
 class Dense:
   def __init__(self, in_feature, out_feature):
     # Each layer must be defined by number of its input and output features
-    # He's Initialization: S.D. of the initial weight must = sqrt(2/num_of_in)
+    # Xavier's Initialization
     # To prevent Explosion or Vanishing
+    '''
+    He's Initialization: Using ReLu
+    
+    Proved by... 
+    Var(A + B) = Var(A) + Var(B); A and B are independent, 
+    Var(AB) = E(A^2) * Var(B); A and B are independent, and Mean(B) = 0, 
+    E(ReLu(A)^2) ~ 1/2*Var(A), and E(A^2) = Var(A); A is symmetric around 0.
+
+    Assumed that E(W) = 0, b = zeros, and W's are independent of each other and of X,
+    and X is symmetric around 0.
+
+    We want E(inputs^2) = E(outputs^2)...
+    E(Z^2) = E(ReLu(Σ_in_[WX+b])^2) ~ 1/2 * Var(Σ_in_[WX+b]) 
+    E(Z^2) = 1/2 * Σ_in_[X^2] * Var(W) = 1/2 * fan_in * E(X^2) * Var(W)   
+    Therefore, Var(W) = 2/fan_in ### 
+    
+    ======================
+    LeCun init: Using Tanh
+
+    From Taylor's Expansion, tanh(x) ≈ tanh(0) + sech^2(0)*(x-0) = x.
+    E(Tanh(X)^2) ~ Var(X)
+
+    Assumed that E(W) = 0, b = zeros, and W's are independent of each other and of X,
+    with small X; mean(X) = 0
+
+    We want E(inputs^2) = E(outputs^2)...
+    E(Z^2) = E(Tanh(Σ_in_[WX+b])^2) ~ Var(Σ_in_[WX+b]) 
+    E(Z^2) = Σ_in_[X^2] * Var(W) = fan_in * E(X^2) * Var(W)   
+    Therefore, Var(W) = 1/fan_in ### 
+
+    ======================
+    Xavier Initialization: Using Tanh, but with another Backward requirement
+    - Gradient shouldn't grow or shrink as they flow backward! -
+
+    In Backward, dZ = dout @ W^T, so dZ_i = Σ_out_[dout_j * w_ji]
+    dX = dZ * (1-tanh^2(z)) ~ dZ; for small z
+    We want E(dout^2) = E(dX^2)...
+    E(dout^2) = E((dZ)^2) = E((Σ_out_[dout_j * w_ji])^2) ~ Var(Σ_out_[dout_j * w_ji]) 
+    E(dout^2) = Σ_out_[dout_j^2] * Var(W) = fan_out * E(dout^2) * Var(W)
+    So, Var(W) = 1/fan_out
+
+    However, in Forward, Var(W) = 1/fan_in.
+
+    Therefore, by using Harmonic Average...
+    Var_total = 2/(1/Var_forward + 1/Var_backward) = 2/(fan_in + fan_out) ###
+
+    {Note: Geometric mean would be another possible compromise, but not standard.}
+    {Don't use Arithmetic mean, to prevent one extreme from dominating.}
+    '''
+
+
     self.W = np.random.randn(in_feature, out_feature)   # Create random set of numbers with mean = 0, var = 1
-    self.W = self.W * np.sqrt(2/in_feature)
+    self.W = self.W * np.sqrt(2/(in_feature + out_feature))   # Xavier's
     self.b = np.zeros(out_feature)
 
   def forward(self, x):
@@ -44,6 +95,14 @@ class ReLu:
   def backward (self, dout):
     return dout * self.mask
 
+class Tanh:
+  def forward(self, x):
+    self.tanh = np.tanh(x)
+    return self.tanh
+
+  def backward (self, dout):
+    return dout * (1 - (self.tanh)**2)
+
 
 def softmax_cross_entropy(logits, y):
   # logits is (N x K) matrix of raw score; K is number of class.
@@ -69,14 +128,20 @@ def softmax_cross_entropy(logits, y):
 
 
 class MLP:
-  def __init__(self, in_features, hidden1, hidden2, out_features):
-    self.layers = [
+  def __init__(self, MLP_dim):
+    self.layers = []
+    for i in range(len(MLP_dim)-1):
+        self.layers.append(Dense(MLP_dim[i], MLP_dim[i+1]))
+        if i != len(MLP_dim)-2:
+            self.layers.append(Tanh())
+    
+    '''self.layers = [
       Dense(in_features, hidden1),
-      ReLu(),
+      Tanh(),
       Dense(hidden1, hidden2),
-      ReLu(),
+      Tanh(),
       Dense(hidden2, out_features),
-    ]
+    ]'''
 
   def forward(self, x):
     for l in self.layers:
@@ -137,7 +202,7 @@ def main():
   plt.axis("equal")
   plt.savefig("rings.png", dpi = 150)
 
-  model = MLP(in_features = 2, hidden1 = 32, hidden2 = 32, out_features = K)   # in_feature is x & y coordinates
+  model = MLP([2, 32, 32, K])   # in_feature is x & y coordinates
   lr = 0.1
   iterations = 4000
 
