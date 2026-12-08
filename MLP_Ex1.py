@@ -186,6 +186,74 @@ def accuracy(model, coor, label):
   return (preds == label).mean() * 100
 
 
+def grad_check(model, small_sample_coor, small_sample_label):
+  # Check the model before training
+  small_sample_logits = model.forward(small_sample_coor)
+  loss, dlogits, prob = softmax_cross_entropy(small_sample_logits, small_sample_label)
+  model.backward(dlogits)
+
+  all_ok = True
+
+  for l in model.layers:
+    if hasattr(l, "W"):
+        max1, max2 = l.W.shape
+        eps = 1e-5
+        for _ in range(5):
+            rand_i = np.random.randint(0, max1)
+            rand_j = np.random.randint(0, max2)
+
+            check_dW = l.dW[rand_i][rand_j]
+            check_db = l.db[rand_j]
+
+            # ===== for W =======
+
+            l.W[rand_i][rand_j] += eps   # Increase W[rand_i][rand_j] a bit
+            small_sample_logits = model.forward(small_sample_coor)
+            loss, dlogits, prob = softmax_cross_entropy(small_sample_logits, small_sample_label)
+            loss_plus = loss
+
+            l.W[rand_i][rand_j] -= 2*eps   # Wij = Wij_original - eps = (Wij + eps) - 2 * eps
+            small_sample_logits = model.forward(small_sample_coor)
+            loss, dlogits, prob = softmax_cross_entropy(small_sample_logits, small_sample_label)
+            loss_minus = loss
+
+            l.W[rand_i][rand_j] += eps   # Retrive to the original value
+
+            numerical_grad_W = (loss_plus - loss_minus)/(2*eps)
+
+            # ===== for b =======
+
+            l.b[rand_j] += eps
+            small_sample_logits = model.forward(small_sample_coor)
+            loss, dlogits, prob = softmax_cross_entropy(small_sample_logits, small_sample_label)
+            loss_plus = loss
+
+            l.b[rand_j] -= 2*eps
+            small_sample_logits = model.forward(small_sample_coor)
+            loss, dlogits, prob = softmax_cross_entropy(small_sample_logits, small_sample_label)
+            loss_minus = loss
+
+            l.b[rand_j] += eps
+
+            numerical_grad_b = (loss_plus - loss_minus)/(2*eps)
+
+            print(f"Real Gradient Check for W, and b: {check_dW:.2e}, and {check_db:.2e}")
+            print(f"Numerical Gradient Check for W, and b: {numerical_grad_W}, and {numerical_grad_b}")
+
+            rel_err_W = abs(numerical_grad_W - check_dW) / max(abs(numerical_grad_W), abs(check_dW), 1e-8)
+            rel_err_b = abs(numerical_grad_b - check_db) / max(abs(numerical_grad_b), abs(check_db), 1e-8)
+            print(f"For W & b, rel_err = {rel_err_W:.2e}, and {rel_err_b:.2e}")
+
+            # Pass of Failed
+            # np.isclose(a,b,...) means "|a − b| ≤ atol + rtol · |b|"
+            if not (np.isclose(check_dW, numerical_grad_W, rtol=1e-6, atol=1e-09, equal_nan=False) and np.isclose(check_db, numerical_grad_b, rtol=1e-6, atol=1e-09, equal_nan=False)):
+              all_ok = False
+
+    if all_ok:
+      print("This model passes!")
+    else:
+      print("This model is failed!")
+
 ##### Training Loop #####
 def main():
   N = int(300)   # If N = 15, underfitting.
@@ -203,6 +271,9 @@ def main():
   plt.savefig("rings.png", dpi = 150)
 
   model = MLP([2, 32, 32, K])   # in_feature is x & y coordinates
+
+  grad_check(model=model, small_sample_coor=coor[0:15], small_sample_label=label[0:15])
+
   lr = 0.1
   iterations = 4000
 
