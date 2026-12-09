@@ -293,7 +293,7 @@ def main():
   val_index = [j for k in range(K) for j in range(k * N + n_train, k * N + n_train + n_val)]
   test_index = [j for k in range(K) for j in range(k * N + n_train + n_val, (k+1) * N)]
 
-  # Split data for training and testing
+  # Split data for training, validating, and testing
   coor_train, label_train = coor[train_index], label[train_index]
   coor_val, label_val = coor[val_index], label[val_index]
   coor_test, label_test = coor[test_index], label[test_index]
@@ -321,10 +321,26 @@ def main():
   print(f"Test Accuracy = {accuracy(model, coor_test, label_test):5.1f}%")
 
   for it in range(iterations):
-    logits = model.forward(coor_train)
-    loss, dlogits, prob = softmax_cross_entropy(logits, label_train)
+    reordered_idx = np.random.permutation(K * n_train)
+    coor_train, label_train = coor_train[reordered_idx], label_train[reordered_idx]
+
+    mini_idx = range(32)
+    mini_batch_coor, mini_batch_label = coor_train[mini_idx], label_train[mini_idx]
+
+    logits = model.forward(mini_batch_coor)
+    loss, dlogits, prob = softmax_cross_entropy(logits, mini_batch_label)
     model.backward(dlogits)
     model.update(lr)
+
+
+
+    '''=============================
+    TODO: (a) Epoch structure (matches the spec): wrap it as for epoch: 
+    → shuffle once → loop over all batches with range(0, len(coor_train), 32). 
+    Then "record per epoch" fits naturally after the inner loop.
+    ============================='''
+
+
 
     if it%100 == 0:
       print(f"Train Accuracy after {it} iterations = {accuracy(model, coor_train, label_train):5.1f}%")
