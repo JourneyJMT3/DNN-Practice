@@ -275,7 +275,7 @@ def main():
   grad_check(model=model, small_sample_coor=coor[0:15], small_sample_label=label[0:15])
 
   lr = 0.1
-  iterations = 4000
+  epochs = 150
 
   # Shuffling!   # Stratified split
   for k in range(K):
@@ -320,32 +320,46 @@ def main():
   print(f"Train Accuracy = {accuracy(model, coor_train, label_train):5.1f}%")
   print(f"Test Accuracy = {accuracy(model, coor_test, label_test):5.1f}%")
 
-  for it in range(iterations):
+  best_b, best_w = [], []
+
+  best_val_acc = 0.0
+  for l in model.layers:
+    if hasattr(l, "W"):
+      best_w.append(l.W)
+      best_b.append(l.b)
+
+  for epoch in range(epochs):
     reordered_idx = np.random.permutation(K * n_train)
     coor_train, label_train = coor_train[reordered_idx], label_train[reordered_idx]
 
-    mini_idx = range(32)
-    mini_batch_coor, mini_batch_label = coor_train[mini_idx], label_train[mini_idx]
+    for start in range(0, len(coor_train), 32):   # 4 * 210 / 32 ~ 26.25
+      mini_batch_coor, mini_batch_label = coor_train[start : start+32], label_train[start : start+32]
 
-    logits = model.forward(mini_batch_coor)
-    loss, dlogits, prob = softmax_cross_entropy(logits, mini_batch_label)
-    model.backward(dlogits)
-    model.update(lr)
+      logits = model.forward(mini_batch_coor)
+      loss, dlogits, prob = softmax_cross_entropy(logits, mini_batch_label)
+      model.backward(dlogits)
+      model.update(lr)
 
+    val_acc = accuracy(model, coor_val, label_val)
 
+    if epoch % 10 == 0:
+      logits = model.forward(coor_train)
+      loss, dlogits, prob = softmax_cross_entropy(logits, label_train)
+      print(f"Train Loss = {loss:5.4f}")
 
-    '''=============================
-    TODO: (a) Epoch structure (matches the spec): wrap it as for epoch: 
-    → shuffle once → loop over all batches with range(0, len(coor_train), 32). 
-    Then "record per epoch" fits naturally after the inner loop.
-    ============================='''
+      print(f"Train Accuracy after {epoch} epochs = {accuracy(model, coor_train, label_train):5.1f}%")
 
+      print(f"Validation Accuracy after {epoch} epochs = {val_acc:5.1f}%")
 
-
-    if it%100 == 0:
-      print(f"Train Accuracy after {it} iterations = {accuracy(model, coor_train, label_train):5.1f}%")
-      print(f"Test Accuracy after {it} iterations = {accuracy(model, coor_test, label_test):5.1f}%")
-
+    if val_acc > best_val_acc:
+      best_val_acc = val_acc
+      best_b, best_w = [], []
+      for l in model.layers:
+        if hasattr(l, "W"):
+            best_w.append(l.W)
+            best_b.append(l.b)
+    
+      
   print("==========")
   print(f"Final Train Accuracy = {accuracy(model, coor_train, label_train):5.1f}%")
   print(f"Final Test Accuracy = {accuracy(model, coor_test, label_test):5.1f}%")
