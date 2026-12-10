@@ -1,0 +1,50 @@
+===== Cr. Claude-San =====
+
+Assignment: "Ring Classifier": a 2-hidden-layer MLP in pure NumPy
+
+Ground rules
+- Only NumPy for the model. matplotlib is fine for plots.
+- Keep the old file closed while you code. Write Dense from memory: if you can't, that's the gap to close.
+- Asking me concepts ("why is the softmax gradient probs − onehot?") is fine. Don't ask me for code.
+- Expect about one weekend (4–8 hours).
+
+
+Part A: Data (new dataset)
+1. Write make_rings(n_per_class, n_classes=3, noise=...). Each class is a ring (annulus) around the origin at a different radius, e.g. class 0 at r≈0.5, class 1 at r≈1.5, class 2 at r≈2.5, with Gaussian noise on the radius and a uniform random angle.
+2. Split the data into train / val / test = 70 / 15 / 15 using a single random permutation of all indices. Don't use the per-class slicing trick from the old file.
+3. Scatter-plot the data so you can check it looks right.
+
+Part B: Layers (one familiar, two new)
+- Dense: same idea as before, but use Xavier/Glorot init instead of He. Look it up, and write one comment explaining why it suits tanh better than ReLU.
+- Tanh: forward and backward. You derive the derivative yourself.
+- softmax_cross_entropy(logits, y): returns the loss and dlogits. Make it numerically stable.
+
+Part C: Model
+- Make MLP(layer_sizes) take a list, e.g. [2, 32, 32, 3], and build Dense→Tanh→…→Dense automatically from it. Hardcoding the layers isn't allowed.
+- It needs forward, backward and step(lr) methods.
+
+Part D: Gradient check (do this before training!)
+- Write grad_check(model, X, y). For about 5 random entries of every W and b, compare your backprop gradient to the central-difference estimate (L(w+ε) − L(w−ε)) / 2ε, with ε = 1e-5.
+- Print the relative error |a − n| / max(|a|, |n|, 1e-8) for each one.
+- Target: < 1e-6. If you don't get it, your backward pass has a bug. Fix it before moving on.
+
+Part E: Training (mini-batches, not full batch)
+- Train with mini-batch SGD at batch size 32, reshuffling the training set every epoch.
+- After each epoch, record the train loss, train accuracy and val accuracy.
+- Keep a copy of the weights from the epoch with the best val accuracy. Evaluate on test only once, at the very end, using those weights.
+
+Part F: Plots
+1. Train vs. val loss/accuracy curves over the epochs.
+2. A decision-boundary plot: run the model on a grid (np.meshgrid) and color each region by predicted class, with the data points on top.
+
+You're done when...
+[ ] Gradient check passes (< 1e-6 everywhere)
+[ ] Test accuracy ≥ 95%
+[ ] Both plots look sensible (the boundaries should be roughly circular)
+[ ] You can answer the 3 questions below in your own words
+
+
+Experiments (write 2–3 sentences each)
+1. Set layer_sizes = [2, 3], so there are no hidden layers. What accuracy do you get, and what do the boundaries look like? Why?
+2. Try lr = 0.001, 0.1 and 5.0. What happens in each case?
+3. Swap tanh for ReLU (you can reuse the idea, not the file). Does the gradient check get worse? Why might kinks matter?

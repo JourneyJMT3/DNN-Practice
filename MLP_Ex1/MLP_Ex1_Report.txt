@@ -1,0 +1,10 @@
+3 Experiments
+
+Normal; layer_sizes = [2, 32, 32,4], lr = 0.1, 
+        Activation Function is Tanh.
+
+Changing Variables
+No-hidden; layer_sizes = [2, 4]
+lr-0-001; lr = 0.001
+lr-5-0; lr = 5.0
+ReLu; Activation Function is ReLu.

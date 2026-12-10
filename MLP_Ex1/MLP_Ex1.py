@@ -254,6 +254,20 @@ def grad_check(model, small_sample_coor, small_sample_label):
     else:
       print("This model is failed!")
 
+
+def xy_plot(X, Ys, X_name, Y_name, Graph_name, filename):   # for learning curve
+  plt.figure()
+  labels = ["Training", "Validation"]
+  for i in range(len(Ys)):
+    plt.plot(X, Ys[i], label = labels[i])
+  plt.xlabel(X_name)
+  plt.ylabel(Y_name)
+  plt.title(Graph_name)
+  plt.legend()
+  plt.savefig(filename)
+  plt.close()
+
+
 ##### Training Loop #####
 def main():
   N = int(300)   # If N = 15, underfitting.
@@ -266,11 +280,12 @@ def main():
     K_coor = coor[k * N : (k+1) * N]
     x_coor = K_coor[:, 0]   # [x[0] for x in K_coor]
     y_coor = K_coor[:, 1]   # [y[1] for y in K_coor]
-    plt.scatter(x_coor,y_coor,color=colors[k])
+    plt.scatter(x_coor,y_coor,color=colors[k], s=8)
   plt.axis("equal")
   plt.savefig("rings.png", dpi = 150)
 
-  model = MLP([2, 32, 32, K])   # in_feature is x & y coordinates
+  layer_sizes = [2, 32, 32, K]
+  model = MLP(layer_sizes)   # in_feature is x & y coordinates
 
   grad_check(model=model, small_sample_coor=coor[0:15], small_sample_label=label[0:15])
 
@@ -287,7 +302,7 @@ def main():
 
   n_train = int(N * 70 / 100)
   n_val = int(N * 15 / 100)
-  # n_test = int(N * 15 / 100)
+  n_test = int(N * 15 / 100)
 
   train_index = [j for k in range(K) for j in range(k * N, k * N + n_train)]
   val_index = [j for k in range(K) for j in range(k * N + n_train, k * N + n_train + n_val)]
@@ -302,13 +317,13 @@ def main():
   plt.figure()
   x_coor = coor_train[:, 0]   # [x[0] for x in K_coor]
   y_coor = coor_train[:, 1]   # [y[1] for y in K_coor]
-  plt.scatter(x_coor, y_coor, color=colors[0], label="training_set")
+  plt.scatter(x_coor, y_coor, color=colors[0], label="training_set", s=8)
   x_coor = coor_val[:, 0]   # [x[0] for x in K_coor]
   y_coor = coor_val[:, 1]   # [y[1] for y in K_coor]
-  plt.scatter(x_coor, y_coor, color=colors[1], label="validation_set")
+  plt.scatter(x_coor, y_coor, color=colors[1], label="validation_set", s=8)
   x_coor = coor_test[:, 0]   # [x[0] for x in K_coor]
   y_coor = coor_test[:, 1]   # [y[1] for y in K_coor]
-  plt.scatter(x_coor, y_coor, color=colors[2], label="testing_set")
+  plt.scatter(x_coor, y_coor, color=colors[2], label="testing_set", s=8)
 
   plt.legend()
   plt.axis("equal")
@@ -318,18 +333,19 @@ def main():
   print("Training MLP (from Scratch / NumPy only) for Ring Classifier\n")
   print("Before Training:")
   print(f"Train Accuracy = {accuracy(model, coor_train, label_train):5.1f}%")
-  print(f"Test Accuracy = {accuracy(model, coor_test, label_test):5.1f}%")
+  print(f"Test Accuracy = {accuracy(model, coor_val, label_val):5.1f}%")
 
   best_b, best_w = [], []
+  train_losses, val_losses, train_accs, val_accs = [], [], [], []
 
-  best_val_acc = 0.0
+  best_val_loss = float('inf')
   for l in model.layers:
     if hasattr(l, "W"):
       best_w.append(l.W)
       best_b.append(l.b)
 
   for epoch in range(epochs):
-    reordered_idx = np.random.permutation(K * n_train)
+    reordered_idx = np.random.permutation(len(coor_train))
     coor_train, label_train = coor_train[reordered_idx], label_train[reordered_idx]
 
     for start in range(0, len(coor_train), 32):   # 4 * 210 / 32 ~ 26.25
@@ -340,31 +356,76 @@ def main():
       model.backward(dlogits)
       model.update(lr)
 
+    train_acc = accuracy(model, coor_train, label_train)
+    logits = model.forward(coor_train)
+    train_loss, dl, prob = softmax_cross_entropy(logits, label_train)
+
     val_acc = accuracy(model, coor_val, label_val)
+    logits = model.forward(coor_val)
+    val_loss, dl, prob = softmax_cross_entropy(logits, label_val)
+
+    train_losses.append(train_loss)
+    val_losses.append(val_loss)
+    train_accs.append(train_acc)
+    val_accs.append(val_acc)
 
     if epoch % 10 == 0:
-      logits = model.forward(coor_train)
-      loss, dlogits, prob = softmax_cross_entropy(logits, label_train)
-      print(f"Train Loss = {loss:5.4f}")
+      print(f"Train Loss = {train_loss:5.4f}")
+      print(f"Train Accuracy after {epoch} epochs = {train_acc:5.1f}%")
 
-      print(f"Train Accuracy after {epoch} epochs = {accuracy(model, coor_train, label_train):5.1f}%")
-
+      print(f"Validation Loss = {val_loss:5.4f}")
       print(f"Validation Accuracy after {epoch} epochs = {val_acc:5.1f}%")
 
-    if val_acc > best_val_acc:
-      best_val_acc = val_acc
+    if val_loss < best_val_loss:
+      best_val_loss = val_loss
       best_b, best_w = [], []
       for l in model.layers:
         if hasattr(l, "W"):
-            best_w.append(l.W)
-            best_b.append(l.b)
-    
+            best_w.append(l.W.copy())
+            best_b.append(l.b.copy())
+
+  # ===== Learning Curve Plot =======
+  xy_plot(range(epochs), [train_losses, val_losses], "Epochs", "Loss", "Graph of Epochs vs. Loss", "Loss_Graph.png")
+  xy_plot(range(epochs), [train_accs, val_accs], "Epochs", "Accuracy (%)", "Graph of Epochs vs. Accuracy", "Accuracy_Graph.png")
+
       
   print("==========")
   print(f"Final Train Accuracy = {accuracy(model, coor_train, label_train):5.1f}%")
   print(f"Final Test Accuracy = {accuracy(model, coor_test, label_test):5.1f}%")
 
 
+  model1 = MLP(layer_sizes)
+  i = 0
+  for l in model1.layers:
+      if hasattr(l, "W"):
+        l.W = best_w[i].copy()
+        l.b = best_b[i].copy()
+        i += 1
+  logits = model1.forward(coor_val)
+  best_val_loss1, dl, prob = softmax_cross_entropy(logits, label_val)
+  print(f"Best Validation Loss = {best_val_loss1:.6f} (must be = {best_val_loss:.6f})")
+  print(f"Best Test Accuracy = {accuracy(model1, coor_test, label_test):5.1f}%")
+
+  # ===== Prediction Boundary Plot =======
+  x = np.linspace(-5, 5, num=300)
+  y = np.linspace(-5, 5, num=300)
+  xx, yy = np.meshgrid(x, y)
+  all_coor = np.c_[xx.ravel(), yy.ravel()]
+  preds = model1.forward(all_coor).argmax(axis = 1)   # Prediction of 300 x 300 points
+  preds = preds.reshape(300, 300)
+
+  plt.figure()
+
+  plt.contourf(xx, yy, preds, alpha = 0.3, levels = np.arange(K+1) - 0.5, colors = colors)   # alpha = transparency, levels ~ the limit range to set contour lines
+
+  for k in range(K):
+    K_coor_test = coor_test[k * n_test : (k+1) * n_test]
+    x_coor_test = K_coor_test[:, 0] 
+    y_coor_test = K_coor_test[:, 1] 
+    plt.scatter(x_coor_test, y_coor_test, color=colors[k], s=8)
+    
+  plt.axis("equal")
+  plt.savefig("Prediction_Boundary.png")
 
 if __name__ == "__main__":
   main()
