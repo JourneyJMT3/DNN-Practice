@@ -8,3 +8,27 @@ No-hidden; layer_sizes = [2, 4]
 lr-0-001; lr = 0.001
 lr-5-0; lr = 5.0
 ReLu; Activation Function is ReLu.
+
+====== Questions from Claud-San =========
+Q1.) Set layer_sizes = [2, 3], so there are no hidden layers. What accuracy do you get, and what do the boundaries look like? Why?
+Q2.) Try lr = 0.001, 0.1 and 5.0. What happens in each case?
+Q3.) Swap tanh for ReLU (you can reuse the idea, not the file). Does the gradient check get worse? Why might kinks matter?
+
+====== Answers from Me (Checked by Claude-San) =========
+A1.) The model cannot learn the pattern at all, according to the prediction boundary plot, and accuracy, even for the training dataset.
+This is because the model is too simple to learn the circular pattern. Without hidden layer, the model can learn only linear pattern.
+The boundaries are only seperated by straight lines.
+And, the final accuracy of the training and testing datasets are dropped from 100% to 26.4%, and from 99.4% to 22.8% respectively.
+Note that random guess has around 25% accuracy.
+
+A2.) When lr = 0.001, the loss graph is very smooth (no spike at all), however the final loss stopped at ~1.35, while initially was ~1.53, and random guess is ln(4) ~1.39.
+This means the model learn too slow, and need much more epochs to train, since the slope at the end is quite flat, referring to less progress per epoch.
+When lr = 5.0, the loss graph is very flucuation. The model cannot learn anything at all, similarly to a person, who wants to find a small crab hole, uses 1-meter-size steps.
+For lr = 0.1, although there are some spikes, but the magnitude is much less, and the tend is smooth enough, unlike in lr = 5.0 case. This is a good balance between lr = 0.001 and 5.0.
+Final test accuracies for lr = 0.001, 0.1, 5.0 are 33.3%, 99.4%, and 29.4% respectively. 
+[Note: For choosing lr, we must use validation datasets, instead of testing dataset!]
+
+A3.) ReLU has a kink (sharp turn) around zero, unlike Tanh which is smooth. This can cause ReLU gradient test failed near zero. 
+For example, at -1e-8, analytically slope = 0, but numerically slope ~eps/(2*eps) = 0.5.
+However, finding these cases are so rare, so it passed, with grad = 0.0 from many inactive units when I run the model.
+[Another Observation: At the very first epochs, the loss graph Tanh is less steep, compared to ReLU. This means Tanh needs more training dataset than ReLU, in order to reach the same loss.]

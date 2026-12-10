@@ -48,3 +48,43 @@ Experiments (write 2–3 sentences each)
 1. Set layer_sizes = [2, 3], so there are no hidden layers. What accuracy do you get, and what do the boundaries look like? Why?
 2. Try lr = 0.001, 0.1 and 5.0. What happens in each case?
 3. Swap tanh for ReLU (you can reuse the idea, not the file). Does the gradient check get worse? Why might kinks matter?
+
+
+---------------
+
+
+# Future work: Does data order affect training? (optional, Ex1)
+*** Idea: by Suwanrungruang - Summarized & formalized with Claude
+
+## Conditions (3 × 3 = 9)
+- Within class: random | consecutive (sorted by angle) | farthest (θ, θ+π alternating)
+- Among classes: random | class-sorted (1,1,…,2,2,…) | round-robin (1,2,3,4,1,2,…)
+- Decide: fixed order every epoch vs. reshuffled each epoch
+
+## Controls
+- Same initial weights (fix seed before creating model), same lr / epochs / batch / split
+- 5 seeds per condition, average results
+- Compare on VAL only (never test)
+
+## Implementation hints
+- One function: make_order(labels, angles, within_mode, among_mode) → index array
+- Angles: np.arctan2(y, x)
+- Farthest: sort by angle, interleave 1st half with 2nd half
+- Round-robin: per-class indices as columns (210, 4) → read row by row (ravel)
+  → batch of 32 = exactly 8 per class
+
+## Measure
+- Epochs to reach 95% val acc
+- Best val loss / val acc
+- Smoothness: std of epoch-to-epoch val-loss changes
+- One plot: 9 val-loss curves (xy_plot with labels as a parameter)
+
+## Predict BEFORE running
+- Class-sorted: what happens to predictions at the end of each epoch?
+- Round-robin vs random: smoother? faster? no difference?
+- Consecutive + round-robin: does the "same narrow arc on all rings" matter?
+
+Keywords: catastrophic forgetting, stratified / balanced batching
+
+
+(*** Note fro Claude-San: in RL, the order and sampling of experience is an active topic: how the replay buffer is sampled (uniform vs. prioritized experience replay), or how training on a sequence of tasks causes forgetting.)
