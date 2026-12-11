@@ -1,0 +1,62 @@
+===== Cr. Claude-San =====
+
+Assignment: Exercise 2: Inverse kinematics of a 2-link arm, with an MLP regressor in NumPy
+
+The task: a planar arm with two links. Given a target position (x, y) for the end of the arm, predict the joint angles (θ₁, θ₂) that reach it.
+
+x = L1·cos θ1 + L2·cos(θ1 + θ2)
+y = L1·sin θ1 + L2·sin(θ1 + θ2)        use L1 = 1.0, L2 = 0.7
+
+Ground rules (same as before)
+- NumPy only for the model. matplotlib is fine for plots.
+- You may reuse your own Ex1 code (Dense, Tanh, MLP, the training loop). It's yours.
+- Ask me about concepts, not for code.
+
+Part A: Data
+1. Write forward_kinematics(theta1, theta2) → (x, y).
+2. Sample about 5000 random poses: θ₁ ∈ [−π, π), θ₂ ∈ (−π, π). Compute (x, y) for each.
+3. Inputs = (x, y), targets = (θ₁, θ₂). Split 70/15/15.
+4. Scatter-plot the workspace. What shape is it? What are its inner and outer radii, in terms of L1 and L2?
+
+Part B: The regression loss
+1. Write mse(pred, target) → loss and dpred. Derive the gradient yourself (remember the batch mean!).
+2. Answer in a comment: why should the last layer have no activation, unlike the hidden layers?
+3. Make your grad_check work with any loss function, by passing the function in as an argument. Run it with MSE. Target: < 1e-6.
+
+Part C: The naive model (it's supposed to disappoint)
+1. Train MLP([2, 64, 64, 2]) on the raw angles, with mini-batches and best-val selection as in Ex1.
+2. Evaluate where it matters: feed the predicted angles back through forward_kinematics, and measure the end-effector error = distance between the reached (x, y) and the target (x, y). Report the mean and median.
+3. Plot test targets vs. reached points (e.g. short lines connecting each pair).
+4. ✍️ Before running, write down your prediction: will it work?
+
+Part D: Diagnose (the heart of this exercise)
+Your naive model has two separate problems. Find both, and explain them with math:
+1. Two solutions: most (x, y) can be reached in two ways (elbow up / elbow down). What does MSE do when the same input has two different correct targets? (Hint: what single value minimizes the average squared distance to two points?)
+2. Angle wrap-around: θ = 3.13 and θ = −3.13 are almost the same pose, but what does MSE think of them?
+
+Part E: Fix it, one change at a time
+1. Fix 1: restrict θ₂ to (0, π) (elbow down only). Why does this make the mapping one-to-one?
+2. Fix 2: predict (cos θ₁, sin θ₁, cos θ₂, sin θ₂) instead of raw angles (4 outputs), and recover the angles with np.arctan2.
+3. Report the end-effector error for 4 models: naive / Fix 1 only / Fix 2 only / both. That's an ablation, the standard way to show what each fix contributes.
+
+Part F: Plots
+- Learning curves (your xy_plot helper)
+- An error map: end-effector error vs. position in the workspace (e.g. color each test point by its error)
+
+
+Questions (2–3 sentences each)
+1. Where in the workspace is the error largest, and why? (Hint: what happens to the arm near the inner and outer boundaries?)
+2. Prove that the MSE-optimal prediction for an input with two equally likely targets a and b is their average. Why is that a disaster for IK?
+3. Bonus: suppose you want both solutions. How could you change the inputs so that one network can produce either? (Hint: give it one more piece of information.)
+
+Done when
+[ ] The MSE gradient check passes (< 1e-6)
+[ ] The naive model's failure is explained, not just observed
+[ ] The ablation table for all 4 models
+[ ] Final model: median end-effector error < 0.02 (about 1% of the arm's reach). If you can't hit it, report what you got and why.
+[ ] The 3 questions answered
+
+--------------------------------
+New concepts you'll meet
+
+MSE and its gradient · linear output layers · why regression predicts the mean · multimodal targets · angle encoding with sin/cos · arctan2 · evaluating in task space (position) instead of parameter space (angles) · passing functions as arguments
