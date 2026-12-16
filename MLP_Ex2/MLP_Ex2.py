@@ -153,6 +153,19 @@ def grad_check(model, small_sample_inputs, small_sample_label, loss_fn):
       print("This model is failed!")
 
 
+def xy_plot(X, Ys, X_name, Y_name, Graph_name, filename):   # for learning curve
+  plt.figure()
+  labels = ["Training", "Validation"]
+  for i in range(len(Ys)):
+    plt.plot(X, Ys[i], label = labels[i])
+  plt.xlabel(X_name)
+  plt.ylabel(Y_name)
+  plt.title(Graph_name)
+  plt.legend()
+  plt.savefig(filename)
+  plt.close()
+
+
 def main():
   L1, L2 = 1.0, 0.7
   N = 5000
@@ -189,7 +202,7 @@ def main():
   plt.axis("equal")
   plt.savefig("EE_positions.png", dpi = 150)
 
-  K = 2   # Inputs; X, Y and Outputs: theta1, theta2
+  K = 2   # (Inputs; X, Y and) Outputs: theta1, theta2
   layer_sizes = [2, 64, 64, K]
   model = MLP(layer_sizes)
 
@@ -200,58 +213,68 @@ def main():
   lr = 0.1
   epochs = 150
 
-  '''pred_angles = model.forward(train_inputs)
-  pred_pos = forward_kinematics(pred_angles, L1, L2) 
+  train_pred_angles = model.forward(train_inputs)
+  val_pred_angles = model.forward(val_inputs)
+
+  train_pred_Xs, train_pred_Ys = forward_kinematics(train_pred_angles[:,0], train_pred_angles[:,1], L1, L2)
+  val_pred_Xs, val_pred_Ys = forward_kinematics(val_pred_angles[:,0], val_pred_angles[:,1], L1, L2)
+  train_ee_errors = np.sqrt((train_pred_Xs-train_inputs[:,0])**2 + (train_pred_Ys-train_inputs[:,1])**2)
+  train_ee_error_mean, train_ee_error_med = train_ee_errors.mean(), np.median(train_ee_errors)
+  val_ee_errors = np.sqrt((val_pred_Xs-val_inputs[:,0])**2 + (val_pred_Ys-val_inputs[:,1])**2)
+  val_ee_error_mean, val_ee_error_med = val_ee_errors.mean(), np.median(val_ee_errors)
 
   print("Training MLP (from Scratch / NumPy only) for Robot-Arm Inverse Kinematics \n")
   print("Before Training:")
-  print(f"Train Error Position = {mse(pred_pos, train_targets):5.1f}%")
-  print(f"Validation Error Position = {mse(pred_pos, val_targets):5.1f}%")
+  print(f"Train Position Errors (mean & median) = {train_ee_error_mean:.4f} & {train_ee_error_med:.4f} unit")
+  print(f"Validation Position Error (mean & median) = {val_ee_error_mean:.4f} & {val_ee_error_med:.4f} unit")
 
   best_b, best_w = [], []
-  train_losses, val_losses, train_accs, val_accs = [], [], [], []
+  train_loss_history, val_loss_history, train_ee_err_history, val_ee_err_history = [], [], [], []
 
   best_val_loss = float('inf')
 
   for l in model.layers:
     if hasattr(l, "W"):
       best_w.append(l.W.copy())
-      best_b.append(l.b.copy())'''
+      best_b.append(l.b.copy())
 
+  for epoch in range(epochs):
+    reordered_idx = np.random.permutation(len(train_inputs))
+    train_inputs, train_targets = train_inputs[reordered_idx], train_targets[reordered_idx]
 
+    for start in range(0, len(train_inputs), 32): 
+      mini_batch_coor, mini_batch_label = train_inputs[start : start+32], train_targets[start : start+32]
 
-
-  '''for epoch in range(epochs):
-    reordered_idx = np.random.permutation(len(coor_train))
-    coor_train, label_train = coor_train[reordered_idx], label_train[reordered_idx]
-
-    for start in range(0, len(coor_train), 32):   # 4 * 210 / 32 ~ 26.25
-      mini_batch_coor, mini_batch_label = coor_train[start : start+32], label_train[start : start+32]
-
-      logits = model.forward(mini_batch_coor)
-      loss, dlogits, prob = softmax_cross_entropy(logits, mini_batch_label)
-      model.backward(dlogits)
+      pred_angles = model.forward(mini_batch_coor)
+      loss, dpreds = mse(pred_angles, mini_batch_label)
+      model.backward(dpreds)
       model.update(lr)
 
-    train_acc = accuracy(model, coor_train, label_train)
-    logits = model.forward(coor_train)
-    train_loss, dl, prob = softmax_cross_entropy(logits, label_train)
 
-    val_acc = accuracy(model, coor_val, label_val)
-    logits = model.forward(coor_val)
-    val_loss, dl, prob = softmax_cross_entropy(logits, label_val)
+    train_pred_angles = model.forward(train_inputs)
+    val_pred_angles = model.forward(val_inputs)
 
-    train_losses.append(train_loss)
-    val_losses.append(val_loss)
-    train_accs.append(train_acc)
-    val_accs.append(val_acc)
+    train_loss, _ = mse(train_pred_angles, train_targets)
+    val_loss, _ = mse(val_pred_angles, val_targets)
+
+    train_pred_Xs, train_pred_Ys = forward_kinematics(train_pred_angles[:,0], train_pred_angles[:,1], L1, L2)
+    val_pred_Xs, val_pred_Ys = forward_kinematics(val_pred_angles[:,0], val_pred_angles[:,1], L1, L2)
+    train_ee_errors = np.sqrt((train_pred_Xs-train_inputs[:,0])**2 + (train_pred_Ys-train_inputs[:,1])**2)
+    train_ee_error_mean, train_ee_error_med = train_ee_errors.mean(), np.median(train_ee_errors)
+    val_ee_errors = np.sqrt((val_pred_Xs-val_inputs[:,0])**2 + (val_pred_Ys-val_inputs[:,1])**2)
+    val_ee_error_mean, val_ee_error_med = val_ee_errors.mean(), np.median(val_ee_errors)
+
+    train_loss_history.append(train_loss)
+    val_loss_history.append(val_loss)
+    train_ee_err_history.append(train_ee_error_mean)
+    val_ee_err_history.append(val_ee_error_mean)
 
     if epoch % 10 == 0:
-      print(f"Train Loss = {train_loss:5.4f}")
-      print(f"Train Accuracy after {epoch} epochs = {train_acc:5.1f}%")
+      print(f"Train Angle Error = {train_loss:5.4f} rad^2")
+      print(f"Train Position Error after {epoch} epochs = {train_ee_error_mean:.4f} unit")
 
-      print(f"Validation Loss = {val_loss:5.4f}")
-      print(f"Validation Accuracy after {epoch} epochs = {val_acc:5.1f}%")
+      print(f"Validation Angle Error = {val_loss:5.4f} rad^2")
+      print(f"Validation Position Error after {epoch} epochs = {val_ee_error_mean:.4f} unit")
 
     if val_loss < best_val_loss:
       best_val_loss = val_loss
@@ -262,14 +285,8 @@ def main():
             best_b.append(l.b.copy())
 
   # ===== Learning Curve Plot =======
-  xy_plot(range(epochs), [train_losses, val_losses], "Epochs", "Loss", "Graph of Epochs vs. Loss", "Loss_Graph.png")
-  xy_plot(range(epochs), [train_accs, val_accs], "Epochs", "Accuracy (%)", "Graph of Epochs vs. Accuracy", "Accuracy_Graph.png")
-
-      
-  print("==========")
-  print(f"Final Train Accuracy = {accuracy(model, coor_train, label_train):5.1f}%")
-  print(f"Final Test Accuracy = {accuracy(model, coor_test, label_test):5.1f}%")
-
+  xy_plot(range(epochs), [train_loss_history, val_loss_history], "Epochs", "Loss", "Graph of Epochs vs. Loss", "Loss_Graph.png")
+  xy_plot(range(epochs), [train_ee_err_history, val_ee_err_history], "Epochs", "Position Error (unit)", "Graph of Epochs vs. Position Error", "PosError_Graph.png")
 
   model1 = MLP(layer_sizes)
   i = 0
@@ -278,32 +295,36 @@ def main():
         l.W = best_w[i].copy()
         l.b = best_b[i].copy()
         i += 1
-  logits = model1.forward(coor_val)
-  best_val_loss1, dl, prob = softmax_cross_entropy(logits, label_val)
+
+  val_outputs = model1.forward(val_inputs)
+  best_val_loss1, _ = mse(val_outputs, val_targets)
   print(f"Best Validation Loss = {best_val_loss1:.6f} (must be = {best_val_loss:.6f})")
-  print(f"Best Test Accuracy = {accuracy(model1, coor_test, label_test):5.1f}%")
-
-  # ===== Prediction Boundary Plot =======
-  x = np.linspace(-5, 5, num=300)
-  y = np.linspace(-5, 5, num=300)
-  xx, yy = np.meshgrid(x, y)
-  all_coor = np.c_[xx.ravel(), yy.ravel()]
-  preds = model1.forward(all_coor).argmax(axis = 1)   # Prediction of 300 x 300 points
-  preds = preds.reshape(300, 300)
-
-  plt.figure()
-
-  plt.contourf(xx, yy, preds, alpha = 0.3, levels = np.arange(K+1) - 0.5, colors = colors)   # alpha = transparency, levels ~ the limit range to set contour lines
-
-  for k in range(K):
-    K_coor_test = coor_test[k * n_test : (k+1) * n_test]
-    x_coor_test = K_coor_test[:, 0] 
-    y_coor_test = K_coor_test[:, 1] 
-    plt.scatter(x_coor_test, y_coor_test, color=colors[k], s=8)
-    
-  plt.axis("equal")
-  plt.savefig("Prediction_Boundary.png")'''
+  val_pred_Xs, val_pred_Ys = forward_kinematics(val_outputs[:,0], val_outputs[:,1], L1, L2)  
+  val_ee_errors = np.sqrt((val_pred_Xs-val_inputs[:,0])**2 + (val_pred_Ys-val_inputs[:,1])**2)
+  val_ee_error_mean, val_ee_error_med = val_ee_errors.mean(), np.median(val_ee_errors)
   
+  print("==========")
+  print(f"Final Validation Position Error (mean, median)= {val_ee_error_mean :.4f}, {val_ee_error_med :.4f} unit")
+
+
+  train_pred_angles = model1.forward(train_inputs)
+  test_pred_angles = model1.forward(test_inputs)
+
+
+  train_pred_Xs, train_pred_Ys = forward_kinematics(train_pred_angles[:,0], train_pred_angles[:,1], L1, L2)
+  test_pred_Xs, test_pred_Ys = forward_kinematics(test_pred_angles[:,0], test_pred_angles[:,1], L1, L2)
+  train_ee_errors = np.sqrt((train_pred_Xs-train_inputs[:,0])**2 + (train_pred_Ys-train_inputs[:,1])**2)
+  train_ee_error_mean, train_ee_error_med = train_ee_errors.mean(), np.median(train_ee_errors)
+  test_ee_errors = np.sqrt((test_pred_Xs-test_inputs[:,0])**2 + (test_pred_Ys-test_inputs[:,1])**2)
+  test_ee_error_mean, test_ee_error_med = test_ee_errors.mean(), np.median(test_ee_errors)
+  
+  print("==========")
+  print(f"Final Train Position Error (mean, median)= {train_ee_error_mean :.4f}, {train_ee_error_med :.4f} unit")
+  print(f"Final Test Position Error (mean, median) = {test_ee_error_mean :.4f}, {test_ee_error_med :.4f} unit")
+
+  # Prediction: This normal MLP won't work well, since a coordinate (x, y) can have more than 1 possible (theta1, theta2) solutions!
+  # Also, theta = theta + 2n*pi; n is any integer.
+
 
 if __name__ == "__main__":
   main()
