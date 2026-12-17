@@ -326,5 +326,27 @@ def main():
   # Also, theta = theta + 2n*pi; n is any integer.
 
 
+  # Picking just 200 sample points, comparing the real target and predicted points
+  plt.figure()
+  for i in range(200): 
+    xp, yp, xt, yt = test_pred_Xs[i], test_pred_Ys[i], test_inputs[i, 0], test_inputs[i, 1]
+    # Note: Example of test_inputs = [[1, 1], [2, 2], [3, 3]]
+    plt.plot([xp, xt], [yp, yt], color = "gray", lw = 0.5, alpha = 0.5)
+  plt.scatter(test_inputs[:200, 0], test_inputs[:200, 1], s=8, label="target", color="green")
+  plt.scatter(test_pred_Xs[:200], test_pred_Ys[:200], label="predicted/reached", color="red")
+  plt.title("EE's Position Errors")
+  plt.legend()
+  plt.axis("equal")
+  plt.savefig("EE_pos_errors.png")
+  plt.close()
+  # PREDICTION: I think the reached points' angles are located at the middle (average) of 2 elbows' solutions, but arm is fully stretch (phi, 0).
+  # Therefore, the red reached points are mostly located on the edge of the circle; r = L1+L2 = 1.7 units.
+  # By symmetric, assumed there are 2 solutions for reaching (x0, y0), which are (phi + beta, alpha), (phi - beta, -alpha).
+  
+  # Also, when theta1 is pi, another same physical angle is -pi. This will average (by mse) and become zero, leaving the prediction near pi (negative side of x-axis) empty. (Target ~pi, -pi >>> Pred ~0)!
+
+    
+
+
 if __name__ == "__main__":
   main()
