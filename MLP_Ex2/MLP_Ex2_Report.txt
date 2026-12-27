@@ -1,0 +1,11 @@
+Ex2 Report
+
+=== Comparison Table ===
+Model	                Test mean	                Test median
+Naive	                0.966	                        0.705
+Fix 1 (elbow down)	0.173	                        0.084
+Fix 2 (sin/cos)		
+Both		
+========================
+
+Fix1 has much improvement from Naive. However, its mean is around median*2, referring to few large errors (the region near the negative x-axis, around x=-1 and y=0).

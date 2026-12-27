@@ -167,10 +167,30 @@ def xy_plot(X, Ys, X_name, Y_name, Graph_name, filename):   # for learning curve
 
 
 def main():
+  # TODO: Decoding part (changing (cos, sin) to angle) of "fix2" is noot finished yet!!!
+  strategy = "fix1"   # or "naive", or "fix2", or "both"
+  # The filename of saved pictures must be change manually, accordingly to the strategy selected!
+
+  # Prediction for fix1: theta2 will be mostly more than 0, so the mean of theta2 = 0.0 is fixed! 
+  # However, the problem of theta1 hasn't been fixed yet. When, theta1 ~ pi or -pi, the model will return 0.0 value.
+  
+  # Prediction for fix2: Predicting sine and cosine values itself make the near same vectors, when theta1 near pi, have the near answer.
+  # (-1.0, 0.001) and  (-1.0, -0.001) are predicted as (cos, sin) = (-1.0, 0.0), unlike the naive one that predicts theta = (pi + (-pi))/2 = 0.
+  # However, the problem of non unique solution is not fixed! i.e., averaging (cos α, sin α) and (cos α, -sin α) = (cos α, 0); fully stretched or fully folded for arctan2.
+   
+  # Prediction for both (fixes): Both problems are fixed!!!!
+
   L1, L2 = 1.0, 0.7
   N = 5000
+
   theta1_s = np.linspace(start = -np.pi, stop = np.pi, num = N, endpoint = False)
-  theta2_s = np.linspace(start = -np.pi, stop = np.pi, num = N)
+
+  if strategy == "naive" or strategy == "fix2":
+    theta2_s = np.linspace(start = -np.pi, stop = np.pi, num = N)
+
+  if strategy == "fix1" or strategy == "both":
+    theta2_s = np.linspace(start = 0, stop = np.pi, num = N)
+
   idxs1 = np.random.permutation(len(theta1_s))
   idxs2 = np.random.permutation(len(theta2_s))
   theta1_s = theta1_s[idxs1]
@@ -180,6 +200,9 @@ def main():
 
   data = np.c_[Xs, Ys, theta1_s, theta2_s]
 
+  if strategy == "fix2" or strategy == "both":
+    data = np.c_[Xs, Ys, np.cos(theta1_s), np.sin(theta1_s), np.cos(theta2_s), np.sin(theta2_s)]
+
   train_data = data[0:N*70//100]
   val_data = data[N*70//100:N*85//100]
   test_data = data[N*85//100:N]
@@ -188,9 +211,14 @@ def main():
   val_inputs = val_data[:, [0, 1]]
   test_inputs = test_data[:, [0, 1]]
 
-  train_targets = train_data[:, [2, 3]]
-  val_targets = val_data[:, [2, 3]]
-  test_targets = test_data[:, [2, 3]]
+  # train_targets = train_data[:, [2, 3]]
+  # val_targets = val_data[:, [2, 3]]
+  # test_targets = test_data[:, [2, 3]]
+
+  #   No need of "if strategy == "fix2" or strategy == "both":" since this is fine for all 4 cases!
+  train_targets = train_data[:, 2:]   # "2:" means everything from column 2
+  val_targets = val_data[:, 2:]
+  test_targets = test_data[:, 2:]
 
   # === Plot Positions of End-Effector ===
   plt.figure()
@@ -203,6 +231,8 @@ def main():
   plt.savefig("EE_positions.png", dpi = 150)
 
   K = 2   # (Inputs; X, Y and) Outputs: theta1, theta2
+  if strategy == "fix2" or strategy == "both":
+    K = 4   # (Inputs; X, Y and) Outputs: cos(theta1), sin(theta1), cos(theta2), sin(theta2)
   layer_sizes = [2, 64, 64, K]
   model = MLP(layer_sizes)
 
@@ -339,7 +369,7 @@ def main():
   plt.axis("equal")
   plt.savefig("EE_pos_errors.png")
   plt.close()
-  # PREDICTION: I think the reached points' angles are located at the middle (average) of 2 elbows' solutions, but arm is fully stretch (phi, 0).
+  # PREDICTION for Naive: I think the reached points' angles are located at the middle (average) of 2 elbows' solutions, but arm is fully stretch (phi, 0).
   # Therefore, the red reached points are mostly located on the edge of the circle; r = L1+L2 = 1.7 units.
   # By symmetric, assumed there are 2 solutions for reaching (x0, y0), which are (phi + beta, alpha), (phi - beta, -alpha).
   
